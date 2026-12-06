@@ -74,6 +74,14 @@ function errorView(e, retry = true) {
 
 const boardSkeleton = () => `<div class="wrap page" aria-busy="true" aria-label="Loading the board"><div class="skeleton" style="height:32px;width:12rem;margin-bottom:40px"></div><div class="board">${'<div class="tray"><div class="tray__list"><div class="skeleton" style="height:96px"></div><div class="skeleton" style="height:96px"></div></div></div>'.repeat(4)}</div></div>`;
 
+// Tags: "blocked", "block", "blocker" and "blocking" mark a card as blocked (shown in red).
+const isBlockedTag = (t) => /^block(ed|er|ing)?$/i.test(t.trim());
+const parseTags = (raw) => {
+  const seen = new Set();
+  return String(raw).split(',').map((t) => t.trim().slice(0, 30)).filter((t) => t && !seen.has(t.toLowerCase()) && seen.add(t.toLowerCase())).slice(0, 10);
+};
+const tagsHtml = (tags = []) => tags.length ? `<span class="chips">${tags.map((t) => `<span class="chip${isBlockedTag(t) ? ' chip--blocked' : ''}">${esc(t)}</span>`).join('')}</span>` : '';
+
 const avatar = (id) => `<span class="avatar" aria-hidden="true">${esc(initials(id))}</span>`;
 
 // ---------------------------------------------------------------- data
@@ -174,6 +182,7 @@ function itemDialog(project, item, defaults, onSaved) {
       <label class="field"><span>Story points</span><input class="input" name="points" type="number" inputmode="numeric" min="0" max="100" value="${it.points ?? ''}"></label>
     </div>
     <label class="field"><span>Sprint</span><select class="select" name="sprint_id"><option value="">Backlog, no sprint</option>${sprintOpts.map((s) => `<option value="${s.id}" ${s.id === it.sprint_id ? 'selected' : ''}>${esc(s.name)}${s.state === 'active' ? ' (active)' : s.state === 'closed' ? ' (closed)' : ''}</option>`).join('')}</select></label>
+    <label class="field"><span>Tags</span><input class="input" name="tags" maxlength="400" value="${esc((it.tags || []).join(', '))}" placeholder="frontend, blocked" aria-describedby="tags-help"><small class="help" id="tags-help">Separate tags with commas. A tag named blocked shows in red.</small></label>
     <label class="field"><span>Description</span><textarea class="textarea" name="description" rows="4" maxlength="5000">${esc(it.description)}</textarea></label>
     <div class="dialog__actions">
       <button class="btn btn--primary" type="submit">${isNew ? 'Create work item' : 'Save changes'}</button>
@@ -192,6 +201,7 @@ function itemDialog(project, item, defaults, onSaved) {
         points: fd.get('points') === '' ? null : Number(fd.get('points')),
         sprint_id: fd.get('sprint_id') || null,
         description: fd.get('description').trim(),
+        tags: parseTags(fd.get('tags')),
       };
       if (isNew) {
         row.project_id = project.id;
@@ -219,6 +229,34 @@ function itemDialog(project, item, defaults, onSaved) {
     },
   });
 }
+
+// ---------------------------------------------------------------- light and dark
+
+const sunSvg = '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" class="icon-sun"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+const moonSvg = '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" class="icon-moon"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>';
+const currentTheme = () => document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+const themeToggle = () => `<button class="theme-toggle" type="button" data-theme-toggle aria-label="${currentTheme() === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}">${sunSvg}${moonSvg}</button>`;
+
+// Switches theme with a circular reveal from the button (View Transitions); instant where unsupported or motion is reduced.
+function toggleTheme(btn) {
+  const next = currentTheme() === 'dark' ? 'light' : 'dark';
+  const apply = () => {
+    document.documentElement.dataset.theme = next;
+    localStorage.setItem('devboard-theme', next);
+    document.querySelectorAll('[data-theme-toggle]').forEach((b) => b.setAttribute('aria-label', next === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'));
+  };
+  if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return apply();
+  const r = btn.getBoundingClientRect();
+  const x = r.left + r.width / 2, y = r.top + r.height / 2;
+  const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+  document.startViewTransition(apply).ready.then(() => {
+    document.documentElement.animate(
+      { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
+      { duration: 550, easing: 'cubic-bezier(0.65, 0, 0.35, 1)', pseudoElement: '::view-transition-new(root)' },
+    );
+  });
+}
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-theme-toggle]'); if (b) toggleTheme(b); });
 
 // ---------------------------------------------------------------- top bar
 
@@ -251,6 +289,7 @@ function renderTopbar(route) {
     <a class="wordmark" href="#/projects" aria-label="Devboard, all projects">${markSvg}Devboard</a>
     ${middle}
     <div class="topbar__end">
+      ${themeToggle()}
       <details class="menu">
         <summary aria-label="Account menu">${avatar(state.me.id)}<span>${esc(state.me.display_name)}</span></summary>
         <div class="menu__panel">
@@ -272,7 +311,7 @@ document.addEventListener('click', (e) => { const m = topbar.querySelector('.men
 
 const miniBoard = `<div class="mini" aria-hidden="true">
   <section class="tray" data-state="new"><div class="tray__head"><h2>New</h2></div><ul class="tray__list">
-    <li class="label"><span class="type type--bug">Bug</span><p>Reset link opens the wrong page</p><div class="label__foot"><span class="wid">#14</span></div></li>
+    <li class="label is-blocked"><span class="type type--bug">Bug</span><p>Reset link opens the wrong page</p><span class="chips"><span class="chip chip--blocked">blocked</span></span><div class="label__foot"><span class="wid">#14</span></div></li>
     <li class="label"><span class="type type--story">Story</span><p>Export the backlog as CSV</p><div class="label__foot"><span class="wid">#16</span></div></li></ul></section>
   <section class="tray" data-state="active"><div class="tray__head"><h2>Active</h2></div><ul class="tray__list">
     <li class="label"><span class="type type--task">Task</span><p>Write the sprint review notes</p><div class="label__foot"><span class="wid">#11</span></div></li></ul></section>
@@ -288,6 +327,7 @@ function authShell(card) {
       ${miniBoard}
     </div>
     <div class="auth__card">${card}</div>
+    <div class="auth__theme">${themeToggle()}</div>
   </div>`;
 }
 
@@ -474,13 +514,16 @@ async function viewProjects(route, rid) {
 
 // ---------------------------------------------------------------- board
 
+const plusSvg = '<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
 const chevron = (dir) => `<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="${dir === 'l' ? 'M10 3 5 8l5 5' : 'M6 3l5 5-5 5'}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
 function labelHtml(it, idx) {
   const i = STATES.findIndex((s) => s.id === it.state);
-  return `<li class="label" draggable="true" data-id="${it.id}">
-    <span class="type type--${it.type}">${typeName(it.type)}</span>
+  const blocked = (it.tags || []).some(isBlockedTag);
+  return `<li class="label${blocked ? ' is-blocked' : ''}" draggable="true" data-id="${it.id}">
+    <span class="type type--${it.type}">${typeName(it.type)}${blocked ? '<span class="visually-hidden">, blocked</span>' : ''}</span>
     <button class="label__open" type="button" data-action="open" data-id="${it.id}">${esc(it.title)}</button>
+    ${tagsHtml(it.tags)}
     ${it.state === 'done' && it.done_at ? `<span class="stamp"><span>Done ${esc(fmtDate(it.done_at))}</span><span>by ${esc(it.done_by === state.session.user.id ? 'you' : nameOf(it.done_by))}</span></span>` : ''}
     <div class="label__foot">
       <span class="wid">#${it.id}</span>
@@ -540,7 +583,8 @@ async function viewBoard(route, rid, project) {
           const col = shown.filter((it) => it.state === s.id);
           return `<section class="tray" data-state="${s.id}" role="listitem" aria-labelledby="col-${s.id}">
             <div class="tray__head"><h2 id="col-${s.id}">${s.name}</h2><span class="tray__count" aria-label="${col.length} items">${col.length}</span></div>
-            <ul class="tray__list" data-drop="${s.id}">${col.length ? col.map(labelHtml).join('') : `<li class="tray__empty">${s.id === 'new' ? 'Add a work item to start.' : 'Drag a card here.'}</li>`}</ul>
+            ${s.id === 'new' ? `<button class="tray__add" type="button" data-action="add" data-state="new">${plusSvg}Add work item</button>` : ''}
+            <ul class="tray__list" data-drop="${s.id}">${col.length ? col.map(labelHtml).join('') : `<li class="tray__empty">${s.id === 'new' ? 'No new work yet.' : 'Drag a card here.'}</li>`}</ul>
           </section>`;
         }).join('')}
       </div>
@@ -640,7 +684,7 @@ async function viewBacklog(route, rid, project) {
         <thead><tr><th>ID</th><th>Title</th><th>Type</th><th>State</th><th>Assigned to</th><th class="num">Points</th><th>Sprint</th></tr></thead>
         <tbody>${items.map((it) => `<tr>
           <td data-label="ID"><span class="wid">#${it.id}</span></td>
-          <td class="cell-title"><a href="#" data-action="open" data-id="${it.id}">${esc(it.title)}</a></td>
+          <td class="cell-title"><a href="#" data-action="open" data-id="${it.id}">${esc(it.title)}</a>${tagsHtml(it.tags)}</td>
           <td data-label="Type"><span class="type type--${it.type}">${typeName(it.type)}</span></td>
           <td data-label="State">${stateName(it.state)}</td>
           <td data-label="Assigned to">${it.assignee_id ? esc(nameOf(it.assignee_id)) : '<span class="muted">Unassigned</span>'}</td>

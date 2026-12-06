@@ -70,6 +70,10 @@ create table if not exists public.work_items (
   foreign key (sprint_id, project_id) references public.sprints (id, project_id) on delete set null (sprint_id)
 );
 
+-- Tags (added after the first release; safe on an existing database).
+alter table public.work_items add column if not exists tags text[] not null default '{}'
+  check (cardinality(tags) <= 10 and length(array_to_string(tags, ',')) <= 400);
+
 create index if not exists work_items_board on public.work_items (project_id, sprint_id, state, position);
 create index if not exists members_by_user on public.project_members (user_id);
 
