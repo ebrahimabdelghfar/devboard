@@ -133,7 +133,24 @@ main { display: block; outline: none; }
 .page__head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: var(--space-md); margin-bottom: var(--space-lg); }
 .page__head h1 { font-size: var(--text-2xl); max-width: none; }
 .page__head p { color: var(--color-ink-2); margin-top: var(--space-2xs); }
-.page__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs); }
+.page__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm); }
+.filters { display: inline-flex; align-items: stretch; min-height: 38px; border-radius: var(--radius-input); background: var(--label-paper); box-shadow: 0 0 0 1px var(--color-rule), 0 2px 0 var(--color-rule); }
+.pick { position: relative; display: inline-flex; align-items: center; gap: var(--space-xs); padding-inline: var(--space-sm) 0; cursor: pointer; border-radius: var(--radius-input); transition: background-color var(--dur-micro) var(--ease-out); }
+.pick + .pick { border-left: 1px solid var(--color-rule); border-radius: 0 var(--radius-input) var(--radius-input) 0; }
+.pick:first-child:not(:last-child) { border-radius: var(--radius-input) 0 0 var(--radius-input); }
+.pick:hover { background: var(--color-chip); }
+.pick:focus-within { outline: 2px solid var(--color-focus); outline-offset: -2px; z-index: 1; }
+.pick__label { font-size: var(--text-sm); color: var(--color-ink-2); }
+.pick__select { appearance: none; min-height: 38px; max-width: 13rem; padding: 0 var(--space-lg) 0 0; border: 0; background: transparent; color: var(--color-ink); font: 500 var(--text-sm)/1 var(--font-body); text-overflow: ellipsis; cursor: pointer; outline: none; }
+.pick__select:focus-visible { outline: none; }
+.pick__select option { background: var(--label-paper); color: var(--color-ink); }
+.pick::after { content: ""; position: absolute; right: var(--space-sm); top: 50%; width: 7px; height: 7px; border-right: 1.5px solid var(--color-ink-2); border-bottom: 1.5px solid var(--color-ink-2); transform: translateY(-70%) rotate(45deg); pointer-events: none; }
+@media (max-width: 40rem) {
+  .page__actions, .filters { width: 100%; }
+  .pick { flex: 1 1 0; min-width: 0; }
+  .pick__select { flex: 1; max-width: none; min-width: 0; }
+  .page__actions .btn--primary { width: 100%; }
+}
 .mono, .wid { font-family: var(--font-outlier); font-variant-numeric: tabular-nums; }
 .muted { color: var(--color-muted); }
 

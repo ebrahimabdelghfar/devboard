@@ -560,13 +560,17 @@ async function viewBoard(route, rid, project) {
       <div class="page__head">
         <div><h1>${sprint ? esc(sprint.name) : 'Backlog board'}</h1><p>${esc(project.name)}${sprint ? '' : ', work items not in any sprint'}</p></div>
         <div class="page__actions">
-          <label class="visually-hidden" for="sprint-pick">Sprint</label>
-          <select class="select select--inline" id="sprint-pick" data-change="sprint">
-            ${sprints.map((s) => `<option value="${s.id}" ${sprint?.id === s.id ? 'selected' : ''}>${esc(s.name)}${s.state === 'active' ? ' (active)' : s.state === 'closed' ? ' (closed)' : ''}</option>`).join('')}
-            <option value="backlog" ${!sprint ? 'selected' : ''}>Backlog, no sprint</option>
-          </select>
-          <label class="check"><input type="checkbox" data-change="mine" ${mine ? 'checked' : ''}> Only mine</label>
-          <button class="btn btn--primary" type="button" data-action="add">Add work item</button>
+          <div class="filters" role="group" aria-label="Board filters">
+            <label class="pick"><span class="pick__label">Sprint</span><select class="pick__select" data-change="sprint">
+              ${sprints.map((s) => `<option value="${s.id}" ${sprint?.id === s.id ? 'selected' : ''}>${esc(s.name)}${s.state === 'active' ? ' (active)' : s.state === 'closed' ? ' (closed)' : ''}</option>`).join('')}
+              <option value="backlog" ${!sprint ? 'selected' : ''}>Backlog, no sprint</option>
+            </select></label>
+            <label class="pick"><span class="pick__label">Show</span><select class="pick__select" data-change="mine">
+              <option value="" ${mine ? '' : 'selected'}>All work</option>
+              <option value="1" ${mine ? 'selected' : ''}>Only mine</option>
+            </select></label>
+          </div>
+          <button class="btn btn--primary" type="button" data-action="add">${plusSvg}Add work item</button>
         </div>
       </div>
       ${sprint ? `<div class="sprint-bar"><dl>
@@ -591,7 +595,7 @@ async function viewBoard(route, rid, project) {
     </div>`;
     void setParam;
     view.changes.sprint = (el) => { location.hash = setParam('sprint', el.value); };
-    view.changes.mine = (el) => { location.hash = setParam('mine', el.checked ? '1' : null); };
+    view.changes.mine = (el) => { location.hash = setParam('mine', el.value || null); };
   };
 
   const refresh = async () => { try { await load(); if (rid === renderId && !document.querySelector('.label.is-dragging')) draw(); } catch (e) { toast(explain(e), true); } };
