@@ -1,0 +1,30 @@
+[
+ {
+  "scope": "app",
+  "shape": "app screen",
+  "theme": "dose",
+  "axes": "light/grotesk-sans/chromatic-green",
+  "hero": "none (app)",
+  "nav": "top bar, project switcher and tabs",
+  "footer": "none (app)",
+  "imagery": "product built",
+  "photos": [],
+  "entry": "sign-in with miniature organiser",
+  "fingerprint": "dose-app-kanban",
+  "sections": [
+   "signin",
+   "projects",
+   "board",
+   "backlog",
+   "sprints",
+   "members",
+   "admin",
+   "account"
+  ],
+  "signature": "board as tinted organiser trays, work items as paper labels, done stamped with date and who",
+  "waived": [],
+  "prompt": "Azure DevOps-style kanban app with sprints, roles, projects, team leaders on GitHub Pages",
+  "date": "2026-12-06",
+  "mode": "build"
+ }
+]
